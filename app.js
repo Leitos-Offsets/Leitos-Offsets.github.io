@@ -4,10 +4,13 @@
 
 const DATA = window.LEITOS_DATA;
 
-/* Static file host (Netlify) where the dumped offsets/FFlags live. */
-const FILES_BASE = "https://leitos-offsets.github.io";
+/* GitHub raw host — clicking an endpoint opens the file as plain text.
+   Serving them from github.io would send .hpp/.cs as application/octet-stream
+   and force a download instead of showing the file. */
+const FILES_BASE =
+  "https://raw.githubusercontent.com/Leitos-Offsets/Leitos-Offsets.github.io/main";
 
-/* Real file names on the host (Linux is case-sensitive, so the hrefs must match). */
+/* Real file names in the repo (case-sensitive, so the hrefs must match). */
 const FILE_NAMES = {
   "offsets.hpp": "Offsets.hpp",
   "offsets.cs": "Offsets.cs",
@@ -22,51 +25,17 @@ const FILE_NAMES = {
   "fflags.txt": "FFlags.txt"
 };
 
-/* The dumps are uploaded inside their folders, but they may also be served
-   straight from the host root. Both layouts work: the active one is probed
-   once at startup (same-origin only, so it never misfires on file://). */
+/* The dumps live inside these two folders of the repository. */
 const OVERVIEW_DIR = "Latest Offsets-FFlags (Overview)";
 const ARCHIVE_DIR = "Version Offsets-FFlags (Archive)";
 
-let overviewRoot = `${FILES_BASE}/${OVERVIEW_DIR}`;
-let archiveRoot = `${FILES_BASE}/${ARCHIVE_DIR}`;
+const overviewRoot = `${FILES_BASE}/${OVERVIEW_DIR}`;
+const archiveRoot = `${FILES_BASE}/${ARCHIVE_DIR}`;
 
 function hostFileUrl(root, path) {
   const parts = String(path).replace(/^\/+/, "").split("/");
   const name = parts.pop();
   return encodeURI([root, ...parts, FILE_NAMES[name] || name].join("/"));
-}
-
-async function headOk(url) {
-  try {
-    const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function resolveHostLayout() {
-  if (window.location.origin !== FILES_BASE) return; // cross-origin -> keep the folder layout
-
-  const version = (DATA.archiveVersions[0] && DATA.archiveVersions[0].version) || "";
-  const checks = await Promise.all([
-    headOk(`${FILES_BASE}/Offsets.hpp`),
-    headOk(hostFileUrl(overviewRoot, "/offsets.hpp")),
-    version ? headOk(`${FILES_BASE}/${version}/Offsets.hpp`) : Promise.resolve(false),
-    version ? headOk(hostFileUrl(archiveRoot, `${version}/offsets.hpp`)) : Promise.resolve(false)
-  ]);
-  const [rootOverview, , rootArchive] = checks;
-
-  const nextOverview = rootOverview ? FILES_BASE : overviewRoot;
-  const nextArchive = rootArchive ? FILES_BASE : archiveRoot;
-  if (nextOverview === overviewRoot && nextArchive === archiveRoot) return;
-
-  overviewRoot = nextOverview;
-  archiveRoot = nextArchive;
-
-  renderArchive(archiveSearch.value);
-  if (!views.docDetail.hidden) renderDocPage(currentDocKey);
 }
 const ROBLOX_VERSION_API = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer";
 
@@ -833,4 +802,3 @@ renderMethods();
 renderArchive();
 renderDocsIndex();
 renderDocPage("doc-overview");
-resolveHostLayout();
